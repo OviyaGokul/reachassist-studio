@@ -1,0 +1,21 @@
+name: Verify control model and RTL
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test model.test.js
+      - run: node --check app.js
+      - run: sudo apt-get update && sudo apt-get install -y iverilog yosys
+      - run: iverilog -g2012 -s tb_servo_pwm -o servo_sim servo_pwm.v tb_servo_pwm.v && vvp servo_sim
+      - run: set -o pipefail; yosys -p "read_verilog servo_pwm.v; synth -top servo_pwm; check; stat" | tee synthesis.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rtl-verification
+          path: |
+            servo_pwm.vcd
+            synthesis.log
